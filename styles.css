@@ -4,6 +4,7 @@
   --panel: rgba(255, 255, 255, 0.92);
   --panel-line: #d9d4c8;
   --gap: 0px;
+  --cell-pad: 0px;
   --cell-size: 80px;
   --cols: 8;
   --rows: 6;
@@ -53,6 +54,7 @@ body {
   position: relative;
   width: var(--cell-size);
   height: var(--cell-size);
+  padding: var(--cell-pad);
   background: transparent;
   overflow: hidden;
   transform-origin: center center;

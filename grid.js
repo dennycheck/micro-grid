@@ -29,6 +29,16 @@ const colorList = document.getElementById("color-list");
 const addColor = document.getElementById("add-color");
 const clockDuration = document.getElementById("clock-duration");
 const clockDurationValue = document.getElementById("clock-duration-value");
+const gridSpacing = document.getElementById("grid-spacing");
+const gridSpacingValue = document.getElementById("grid-spacing-value");
+const gridPadding = document.getElementById("grid-padding");
+const gridPaddingValue = document.getElementById("grid-padding-value");
+
+const SPEEDS = [
+  { id: "half", factor: 2 },
+  { id: "standard", factor: 1 },
+  { id: "double", factor: 0.5 },
+];
 
 const cells = [];
 const assignments = [];
@@ -36,7 +46,7 @@ let layout = { cols: 0, rows: 0, size: 0, gap: 0 };
 let resizeTimer = 0;
 let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clockStart = performance.now();
-let batchDelay = "0s";
+let batchDelays = { half: "0s", standard: "0s", double: "0s" };
 
 const state = loadState();
 
@@ -53,6 +63,8 @@ function loadState() {
     filter: "all",
     editFamily: FAMILIES[0].id,
     duration: 2.8,
+    spacing: 0,
+    padding: 0,
     colors: DEFAULT_COLORS.map((color) => ({ ...color })),
     params: Object.fromEntries(FAMILIES.map((family) => [family.id, { ...family.defaults }])),
   };
@@ -65,6 +77,8 @@ function loadState() {
       ...saved,
       colors: Array.isArray(saved.colors) && saved.colors.length ? saved.colors : fallback.colors,
       duration: Number.isFinite(saved.duration) ? saved.duration : fallback.duration,
+      spacing: Number.isFinite(saved.spacing) ? saved.spacing : fallback.spacing,
+      padding: Number.isFinite(saved.padding) ? saved.padding : fallback.padding,
       params: migrateParams({ ...fallback.params, ...(saved.params || {}) }),
     };
   } catch {
@@ -97,12 +111,25 @@ function shuffle(list) {
   return next;
 }
 
+function speedById(id) {
+  return SPEEDS.find((speed) => speed.id === id) || SPEEDS[1];
+}
+
+function shuffledSpeeds(count) {
+  const ids = [];
+  while (ids.length < count) {
+    ids.push(...shuffle(SPEEDS.map((speed) => speed.id)));
+  }
+  return ids.slice(0, count);
+}
+
 function resolveAssignment(entry) {
   const family = FAMILIES.find((item) => item.id === entry.familyId);
   const color = state.colors.find((item) => item.id === entry.colorId);
-  if (!family || !color) return null;
+  const speed = speedById(entry.speedId);
+  if (!family || !color || !entry.speedId) return null;
   if (state.filter !== "all" && family.id !== state.filter) return null;
-  return { family, color };
+  return { family, color, speed };
 }
 
 function rebuildAssignments(count) {
@@ -110,11 +137,15 @@ function rebuildAssignments(count) {
     familyId: family.id,
     colorId: color.id,
   }));
+  const speeds = shuffledSpeeds(count);
   assignments.length = 0;
   while (assignments.length < count) {
     assignments.push(...shuffle(list));
   }
   assignments.length = count;
+  assignments.forEach((entry, index) => {
+    entry.speedId = speeds[index];
+  });
 }
 
 function ensureAssignments(count) {
@@ -131,38 +162,47 @@ function ensureAssignments(count) {
     familyId: family.id,
     colorId: color.id,
   }));
+  const speeds = shuffledSpeeds(count - assignments.length);
+  let speedIndex = 0;
   while (assignments.length < count) {
-    assignments.push(...shuffle(list));
+    const batch = shuffle(list);
+    for (const entry of batch) {
+      if (assignments.length >= count) break;
+      assignments.push({ ...entry, speedId: speeds[speedIndex++] });
+    }
   }
-  assignments.length = count;
 }
 
 function comboFor(index) {
   const resolved = resolveAssignment(assignments[index] || {});
   if (resolved) return resolved;
   const list = permutations();
-  return list[index % list.length];
+  return { ...list[index % list.length], speed: SPEEDS[1] };
 }
 
-function clockDelay() {
-  const duration = Math.max(0.1, state.duration);
+function clockDelay(duration) {
   const elapsed = (performance.now() - clockStart) / 1000;
   const phase = elapsed % duration;
   return `${-phase}s`;
 }
 
 function beginClockBatch() {
-  batchDelay = clockDelay();
+  for (const speed of SPEEDS) {
+    const duration = Math.max(0.1, state.duration * speed.factor);
+    batchDelays[speed.id] = clockDelay(duration);
+  }
 }
 
 function applyCell(cell, index) {
-  const { family, color } = comboFor(index);
+  const { family, color, speed } = comboFor(index);
   const params = { ...family.defaults, ...(state.params[family.id] || {}) };
+  const duration = state.duration * speed.factor;
   cell.dataset.family = family.id;
   cell.dataset.color = color.id;
-  cell.style.setProperty("--delay", batchDelay);
+  cell.dataset.speed = speed.id;
+  cell.style.setProperty("--delay", batchDelays[speed.id]);
   cell.style.setProperty("--color", color.value);
-  cell.style.setProperty("--duration", `${state.duration}s`);
+  cell.style.setProperty("--duration", `${duration}s`);
   if (params.stroke != null) cell.style.setProperty("--stroke", String(params.stroke));
   if (params.min != null) cell.style.setProperty("--pulse-min", String(params.min));
   if (params.max != null) cell.style.setProperty("--pulse-max", String(params.max));
@@ -193,22 +233,22 @@ function measure() {
 }
 
 function chooseLayout(width, height) {
-  const gap = 0;
-  const maxCols = Math.max(1, Math.floor(width / CONFIG.minCell));
-  const maxRows = Math.max(1, Math.floor(height / CONFIG.minCell));
+  const gap = Math.max(0, state.spacing);
+  const maxCols = Math.max(1, Math.floor((width + gap) / (CONFIG.minCell + gap)));
+  const maxRows = Math.max(1, Math.floor((height + gap) / (CONFIG.minCell + gap)));
   let best = null;
   let fallback = null;
 
   for (let cols = 1; cols <= maxCols; cols++) {
-    const sizeW = width / cols;
+    const sizeW = (width - gap * (cols - 1)) / cols;
     for (let rows = 1; rows <= maxRows; rows++) {
-      const sizeH = height / rows;
+      const sizeH = (height - gap * (rows - 1)) / rows;
       const size = Math.min(sizeW, sizeH);
       if (size <= 0) continue;
 
       const count = cols * rows;
-      const gridW = cols * size;
-      const gridH = rows * size;
+      const gridW = cols * size + gap * (cols - 1);
+      const gridH = rows * size + gap * (rows - 1);
       const leftover = width - gridW + (height - gridH);
       const sizeError = Math.abs(size - CONFIG.targetCell);
       const rangePenalty =
@@ -240,6 +280,7 @@ function applyVars(next) {
   root.style.setProperty("--rows", String(next.rows));
   root.style.setProperty("--cell-size", `${next.size}px`);
   root.style.setProperty("--gap", `${next.gap}px`);
+  root.style.setProperty("--cell-pad", `${Math.max(0, state.padding)}px`);
 }
 
 function syncCells(next, animate) {
@@ -435,8 +476,16 @@ function renderClock() {
   clockDurationValue.textContent = `${state.duration}s`;
 }
 
+function renderDensity() {
+  gridSpacing.value = String(state.spacing);
+  gridSpacingValue.textContent = `${state.spacing}px`;
+  gridPadding.value = String(state.padding);
+  gridPaddingValue.textContent = `${state.padding}px`;
+}
+
 function renderPanel() {
   renderClock();
+  renderDensity();
   renderFamilyFilters();
   renderFamilyEditor();
   renderColors();
@@ -450,6 +499,18 @@ function bindPanel() {
     clockDurationValue.textContent = `${state.duration}s`;
     saveState();
     refreshCells();
+  });
+  gridSpacing.addEventListener("input", () => {
+    state.spacing = Number(gridSpacing.value);
+    gridSpacingValue.textContent = `${state.spacing}px`;
+    saveState();
+    flip(false);
+  });
+  gridPadding.addEventListener("input", () => {
+    state.padding = Number(gridPadding.value);
+    gridPaddingValue.textContent = `${state.padding}px`;
+    saveState();
+    document.documentElement.style.setProperty("--cell-pad", `${state.padding}px`);
   });
   editFamily.addEventListener("change", () => {
     state.editFamily = editFamily.value;
