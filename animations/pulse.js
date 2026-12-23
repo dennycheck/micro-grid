@@ -5,13 +5,13 @@ const CSS = `
   fill: var(--color);
   transform-box: view-box;
   transform-origin: 32px 32px;
-  animation: pulse-scale var(--duration, 2.8s) var(--delay, 0s) ease-in-out infinite;
+  animation: pulse-scale var(--duration, 2.8s) var(--delay, 0s) cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes pulse-scale {
-  0%, 12% { transform: scale(var(--pulse-min, 0.35)); }
-  48%, 62% { transform: scale(var(--pulse-max, 1)); }
-  88%, 100% { transform: scale(var(--pulse-min, 0.35)); }
+  0% { transform: scale(var(--pulse-min, 0.35)); }
+  50% { transform: scale(var(--pulse-max, 1)); }
+  100% { transform: scale(var(--pulse-min, 0.35)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

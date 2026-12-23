@@ -36,6 +36,13 @@ let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const state = loadState();
 
+function migrateParams(params) {
+  const cross = { ...params.cross };
+  if (cross.turn == null) cross.turn = 90;
+  delete cross.swing;
+  return { ...params, cross };
+}
+
 function loadState() {
   const fallback = {
     panelOpen: true,
@@ -52,7 +59,7 @@ function loadState() {
       ...fallback,
       ...saved,
       colors: Array.isArray(saved.colors) && saved.colors.length ? saved.colors : fallback.colors,
-      params: { ...fallback.params, ...(saved.params || {}) },
+      params: migrateParams({ ...fallback.params, ...(saved.params || {}) }),
     };
   } catch {
     return fallback;
@@ -146,7 +153,7 @@ function applyCell(cell, index) {
   if (params.stroke != null) cell.style.setProperty("--stroke", String(params.stroke));
   if (params.min != null) cell.style.setProperty("--pulse-min", String(params.min));
   if (params.max != null) cell.style.setProperty("--pulse-max", String(params.max));
-  if (params.swing != null) cell.style.setProperty("--swing", `${params.swing}deg`);
+  if (params.turn != null) cell.style.setProperty("--turn", `${params.turn}deg`);
   cell.innerHTML = family.render(params);
 }
 

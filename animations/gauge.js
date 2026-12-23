@@ -4,32 +4,37 @@ const CSS = `
 .cell[data-family="gauge"] .gauge-track,
 .cell[data-family="gauge"] .gauge-fill {
   fill: none;
-  stroke-linecap: round;
   stroke-width: var(--stroke, 3.2);
 }
 
 .cell[data-family="gauge"] .gauge-track {
   stroke: var(--color);
+  stroke-linecap: round;
   opacity: 0.22;
 }
 
 .cell[data-family="gauge"] .gauge-fill {
   stroke: var(--color);
-  stroke-dasharray: 1;
+  stroke-linecap: butt;
+  stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
-  animation: gauge-fill var(--duration, 2.8s) var(--delay, 0s) ease-in-out infinite;
+  opacity: 0;
+  animation: gauge-fill var(--duration, 2.8s) var(--delay, 0s) cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes gauge-fill {
-  0%, 12% { stroke-dashoffset: 1; }
-  48%, 62% { stroke-dashoffset: 0; }
-  88%, 100% { stroke-dashoffset: 1; }
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  4% { opacity: 1; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  96% { opacity: 1; }
+  100% { stroke-dashoffset: 1; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cell[data-family="gauge"] .gauge-fill {
     animation: none;
     stroke-dashoffset: 0.28;
+    opacity: 1;
   }
 }
 `;
