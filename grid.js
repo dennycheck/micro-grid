@@ -125,23 +125,25 @@ function shuffledSpeeds(count) {
 }
 
 function densityMetrics() {
-  const density = state.density;
-  if (density < 0) {
-    const loosen = Math.abs(density);
+  const t = Math.max(-1, Math.min(1, state.density / 20));
+  if (t < 0) {
+    const loosen = -t;
     return {
-      gap: loosen * 1.5,
-      padding: loosen * 0.7,
-      targetCell: CONFIG.targetCell + loosen * 1.8,
-      minCell: CONFIG.minCell + loosen * 0.6,
-      maxCell: CONFIG.maxCell + loosen * 2,
+      gap: loosen * 28,
+      padding: 0,
+      iconScale: 1 - loosen * 0.32,
+      targetCell: CONFIG.targetCell,
+      minCell: CONFIG.minCell,
+      maxCell: CONFIG.maxCell,
     };
   }
   return {
     gap: 0,
     padding: 0,
-    targetCell: Math.max(36, CONFIG.targetCell - density * 1.6),
-    minCell: Math.max(28, CONFIG.minCell - density * 0.8),
-    maxCell: Math.max(48, CONFIG.maxCell - density * 1.4),
+    iconScale: 1 + t * 0.42,
+    targetCell: CONFIG.targetCell,
+    minCell: CONFIG.minCell,
+    maxCell: CONFIG.maxCell,
   };
 }
 
@@ -309,8 +311,10 @@ function applyVars(next) {
   root.style.setProperty("--cols", String(next.cols));
   root.style.setProperty("--rows", String(next.rows));
   root.style.setProperty("--cell-size", `${next.size}px`);
+  const metrics = densityMetrics();
   root.style.setProperty("--gap", `${next.gap}px`);
-  root.style.setProperty("--cell-pad", `${densityMetrics().padding}px`);
+  root.style.setProperty("--cell-pad", `${metrics.padding}px`);
+  root.style.setProperty("--icon-scale", String(metrics.iconScale));
 }
 
 function syncCells(next, animate) {
@@ -506,9 +510,14 @@ function renderClock() {
   clockDurationValue.textContent = `${state.duration}s`;
 }
 
+function densityLabel(value) {
+  if (value === 0) return "0";
+  return value > 0 ? `+${value}` : String(value);
+}
+
 function renderDensity() {
   gridDensity.value = String(state.density);
-  gridDensityValue.textContent = String(state.density);
+  gridDensityValue.textContent = densityLabel(state.density);
 }
 
 function renderSpeeds() {
@@ -551,7 +560,7 @@ function bindPanel() {
   });
   gridDensity.addEventListener("input", () => {
     state.density = Number(gridDensity.value);
-    gridDensityValue.textContent = String(state.density);
+    gridDensityValue.textContent = densityLabel(state.density);
     saveState();
     flip(false);
   });

@@ -24,4 +24,4 @@ Press `D` or use the Debug button. The panel can isolate a family, edit that fam
 
 ## Tweak
 
-Grid density lives in `CONFIG` in `grid.js`. Color, type, and panel chrome live in `styles.css`.
+The density slider packs or opens the space between icons. `0` is the default look. Color, type, and panel chrome live in `styles.css`.

@@ -5,6 +5,7 @@
   --panel-line: #d9d4c8;
   --gap: 0px;
   --cell-pad: 0px;
+  --icon-scale: 1;
   --cell-size: 80px;
   --cols: 8;
   --rows: 6;
@@ -52,18 +53,21 @@ body {
 
 .cell {
   position: relative;
+  display: grid;
+  place-items: center;
   width: var(--cell-size);
   height: var(--cell-size);
   padding: var(--cell-pad);
   background: transparent;
-  overflow: hidden;
+  overflow: visible;
   transform-origin: center center;
 }
 
 .cell svg {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: calc(var(--cell-size) * var(--icon-scale));
+  height: calc(var(--cell-size) * var(--icon-scale));
+  overflow: visible;
 }
 
 .cell.is-entering {
@@ -209,6 +213,13 @@ body {
 
 .slider-field input[type="range"] {
   width: 100%;
+}
+
+.slider-ends {
+  display: flex;
+  justify-content: space-between;
+  color: #6d675c;
+  font-size: 11px;
 }
 
 .color-row {
