@@ -29,15 +29,14 @@ const colorList = document.getElementById("color-list");
 const addColor = document.getElementById("add-color");
 const clockDuration = document.getElementById("clock-duration");
 const clockDurationValue = document.getElementById("clock-duration-value");
-const gridSpacing = document.getElementById("grid-spacing");
-const gridSpacingValue = document.getElementById("grid-spacing-value");
-const gridPadding = document.getElementById("grid-padding");
-const gridPaddingValue = document.getElementById("grid-padding-value");
+const gridDensity = document.getElementById("grid-density");
+const gridDensityValue = document.getElementById("grid-density-value");
+const speedToggles = document.getElementById("speed-toggles");
 
 const SPEEDS = [
-  { id: "half", factor: 2 },
-  { id: "standard", factor: 1 },
-  { id: "double", factor: 0.5 },
+  { id: "half", name: "Half time", factor: 2 },
+  { id: "standard", name: "Standard", factor: 1 },
+  { id: "double", name: "Double time", factor: 0.5 },
 ];
 
 const cells = [];
@@ -63,8 +62,8 @@ function loadState() {
     filter: "all",
     editFamily: FAMILIES[0].id,
     duration: 2.8,
-    spacing: 0,
-    padding: 0,
+    density: 0,
+    speeds: { half: true, standard: true, double: true },
     colors: DEFAULT_COLORS.map((color) => ({ ...color })),
     params: Object.fromEntries(FAMILIES.map((family) => [family.id, { ...family.defaults }])),
   };
@@ -77,8 +76,8 @@ function loadState() {
       ...saved,
       colors: Array.isArray(saved.colors) && saved.colors.length ? saved.colors : fallback.colors,
       duration: Number.isFinite(saved.duration) ? saved.duration : fallback.duration,
-      spacing: Number.isFinite(saved.spacing) ? saved.spacing : fallback.spacing,
-      padding: Number.isFinite(saved.padding) ? saved.padding : fallback.padding,
+      density: Number.isFinite(saved.density) ? saved.density : fallback.density,
+      speeds: { ...fallback.speeds, ...(saved.speeds || {}) },
       params: migrateParams({ ...fallback.params, ...(saved.params || {}) }),
     };
   } catch {
@@ -111,23 +110,46 @@ function shuffle(list) {
   return next;
 }
 
-function speedById(id) {
-  return SPEEDS.find((speed) => speed.id === id) || SPEEDS[1];
+function activeSpeeds() {
+  const active = SPEEDS.filter((speed) => state.speeds[speed.id]);
+  return active.length ? active : [SPEEDS[1]];
 }
 
 function shuffledSpeeds(count) {
   const ids = [];
+  const pool = activeSpeeds().map((speed) => speed.id);
   while (ids.length < count) {
-    ids.push(...shuffle(SPEEDS.map((speed) => speed.id)));
+    ids.push(...shuffle(pool));
   }
   return ids.slice(0, count);
+}
+
+function densityMetrics() {
+  const density = state.density;
+  if (density < 0) {
+    const loosen = Math.abs(density);
+    return {
+      gap: loosen * 1.5,
+      padding: loosen * 0.7,
+      targetCell: CONFIG.targetCell + loosen * 1.8,
+      minCell: CONFIG.minCell + loosen * 0.6,
+      maxCell: CONFIG.maxCell + loosen * 2,
+    };
+  }
+  return {
+    gap: 0,
+    padding: 0,
+    targetCell: Math.max(36, CONFIG.targetCell - density * 1.6),
+    minCell: Math.max(28, CONFIG.minCell - density * 0.8),
+    maxCell: Math.max(48, CONFIG.maxCell - density * 1.4),
+  };
 }
 
 function resolveAssignment(entry) {
   const family = FAMILIES.find((item) => item.id === entry.familyId);
   const color = state.colors.find((item) => item.id === entry.colorId);
-  const speed = speedById(entry.speedId);
-  if (!family || !color || !entry.speedId) return null;
+  const speed = SPEEDS.find((item) => item.id === entry.speedId);
+  if (!family || !color || !speed || !state.speeds[speed.id]) return null;
   if (state.filter !== "all" && family.id !== state.filter) return null;
   return { family, color, speed };
 }
@@ -184,7 +206,7 @@ function comboFor(index) {
   const resolved = resolveAssignment(assignments[index] || {});
   if (resolved) return resolved;
   const list = permutations();
-  return { ...list[index % list.length], speed: SPEEDS[1] };
+  return { ...list[index % list.length], speed: activeSpeeds()[0] };
 }
 
 function clockDelay(duration) {
@@ -240,9 +262,10 @@ function measure() {
 }
 
 function chooseLayout(width, height) {
-  const gap = Math.max(0, state.spacing);
-  const maxCols = Math.max(1, Math.floor((width + gap) / (CONFIG.minCell + gap)));
-  const maxRows = Math.max(1, Math.floor((height + gap) / (CONFIG.minCell + gap)));
+  const metrics = densityMetrics();
+  const gap = metrics.gap;
+  const maxCols = Math.max(1, Math.floor((width + gap) / (metrics.minCell + gap)));
+  const maxRows = Math.max(1, Math.floor((height + gap) / (metrics.minCell + gap)));
   let best = null;
   let fallback = null;
 
@@ -257,12 +280,12 @@ function chooseLayout(width, height) {
       const gridW = cols * size + gap * (cols - 1);
       const gridH = rows * size + gap * (rows - 1);
       const leftover = width - gridW + (height - gridH);
-      const sizeError = Math.abs(size - CONFIG.targetCell);
+      const sizeError = Math.abs(size - metrics.targetCell);
       const rangePenalty =
-        size < CONFIG.minCell
-          ? (CONFIG.minCell - size) * 3
-          : size > CONFIG.maxCell
-            ? (size - CONFIG.maxCell) * 2
+        size < metrics.minCell
+          ? (metrics.minCell - size) * 3
+          : size > metrics.maxCell
+            ? (size - metrics.maxCell) * 2
             : 0;
       const countPenalty = count > CONFIG.maxCells ? (count - CONFIG.maxCells) * 0.4 : 0;
       const sparsePenalty =
@@ -271,7 +294,7 @@ function chooseLayout(width, height) {
       const candidate = { cols, rows, size, gap, score };
 
       if (!fallback || score < fallback.score) fallback = candidate;
-      if (size < CONFIG.minCell || size > CONFIG.maxCell || count > CONFIG.maxCells) {
+      if (size < metrics.minCell || size > metrics.maxCell || count > CONFIG.maxCells) {
         continue;
       }
       if (!best || score < best.score) best = candidate;
@@ -287,7 +310,7 @@ function applyVars(next) {
   root.style.setProperty("--rows", String(next.rows));
   root.style.setProperty("--cell-size", `${next.size}px`);
   root.style.setProperty("--gap", `${next.gap}px`);
-  root.style.setProperty("--cell-pad", `${Math.max(0, state.padding)}px`);
+  root.style.setProperty("--cell-pad", `${densityMetrics().padding}px`);
 }
 
 function syncCells(next, animate) {
@@ -484,14 +507,33 @@ function renderClock() {
 }
 
 function renderDensity() {
-  gridSpacing.value = String(state.spacing);
-  gridSpacingValue.textContent = `${state.spacing}px`;
-  gridPadding.value = String(state.padding);
-  gridPaddingValue.textContent = `${state.padding}px`;
+  gridDensity.value = String(state.density);
+  gridDensityValue.textContent = String(state.density);
+}
+
+function renderSpeeds() {
+  speedToggles.innerHTML = "";
+  for (const speed of SPEEDS) {
+    const label = document.createElement("label");
+    label.innerHTML = `<input type="checkbox" ${state.speeds[speed.id] ? "checked" : ""} /> ${speed.name}`;
+    const input = label.querySelector("input");
+    input.addEventListener("change", () => {
+      const next = { ...state.speeds, [speed.id]: input.checked };
+      if (!Object.values(next).some(Boolean)) {
+        input.checked = true;
+        return;
+      }
+      state.speeds = next;
+      saveState();
+      refreshCells(true);
+    });
+    speedToggles.appendChild(label);
+  }
 }
 
 function renderPanel() {
   renderClock();
+  renderSpeeds();
   renderDensity();
   renderFamilyFilters();
   renderFamilyEditor();
@@ -507,17 +549,11 @@ function bindPanel() {
     saveState();
     refreshCells();
   });
-  gridSpacing.addEventListener("input", () => {
-    state.spacing = Number(gridSpacing.value);
-    gridSpacingValue.textContent = `${state.spacing}px`;
+  gridDensity.addEventListener("input", () => {
+    state.density = Number(gridDensity.value);
+    gridDensityValue.textContent = String(state.density);
     saveState();
     flip(false);
-  });
-  gridPadding.addEventListener("input", () => {
-    state.padding = Number(gridPadding.value);
-    gridPaddingValue.textContent = `${state.padding}px`;
-    saveState();
-    document.documentElement.style.setProperty("--cell-pad", `${state.padding}px`);
   });
   editFamily.addEventListener("change", () => {
     state.editFamily = editFamily.value;
