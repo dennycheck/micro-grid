@@ -27,12 +27,16 @@ const editFamily = document.getElementById("edit-family");
 const familyControls = document.getElementById("family-controls");
 const colorList = document.getElementById("color-list");
 const addColor = document.getElementById("add-color");
+const clockDuration = document.getElementById("clock-duration");
+const clockDurationValue = document.getElementById("clock-duration-value");
 
 const cells = [];
 const assignments = [];
 let layout = { cols: 0, rows: 0, size: 0, gap: 0 };
 let resizeTimer = 0;
 let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clockStart = performance.now();
+let batchDelay = "0s";
 
 const state = loadState();
 
@@ -48,6 +52,7 @@ function loadState() {
     panelOpen: true,
     filter: "all",
     editFamily: FAMILIES[0].id,
+    duration: 2.8,
     colors: DEFAULT_COLORS.map((color) => ({ ...color })),
     params: Object.fromEntries(FAMILIES.map((family) => [family.id, { ...family.defaults }])),
   };
@@ -59,6 +64,7 @@ function loadState() {
       ...fallback,
       ...saved,
       colors: Array.isArray(saved.colors) && saved.colors.length ? saved.colors : fallback.colors,
+      duration: Number.isFinite(saved.duration) ? saved.duration : fallback.duration,
       params: migrateParams({ ...fallback.params, ...(saved.params || {}) }),
     };
   } catch {
@@ -138,8 +144,15 @@ function comboFor(index) {
   return list[index % list.length];
 }
 
-function delayFor(index) {
-  return `${((index * 0.17) % 2.4).toFixed(2)}s`;
+function clockDelay() {
+  const duration = Math.max(0.1, state.duration);
+  const elapsed = (performance.now() - clockStart) / 1000;
+  const phase = elapsed % duration;
+  return `${-phase}s`;
+}
+
+function beginClockBatch() {
+  batchDelay = clockDelay();
 }
 
 function applyCell(cell, index) {
@@ -147,9 +160,9 @@ function applyCell(cell, index) {
   const params = { ...family.defaults, ...(state.params[family.id] || {}) };
   cell.dataset.family = family.id;
   cell.dataset.color = color.id;
-  cell.style.setProperty("--delay", delayFor(index));
+  cell.style.setProperty("--delay", batchDelay);
   cell.style.setProperty("--color", color.value);
-  cell.style.setProperty("--duration", `${params.duration}s`);
+  cell.style.setProperty("--duration", `${state.duration}s`);
   if (params.stroke != null) cell.style.setProperty("--stroke", String(params.stroke));
   if (params.min != null) cell.style.setProperty("--pulse-min", String(params.min));
   if (params.max != null) cell.style.setProperty("--pulse-max", String(params.max));
@@ -167,6 +180,7 @@ function makeCell(index) {
 function refreshCells(reshuffle = false) {
   if (reshuffle) rebuildAssignments(cells.length);
   else ensureAssignments(cells.length);
+  beginClockBatch();
   cells.forEach((cell, index) => applyCell(cell, index));
 }
 
@@ -257,6 +271,7 @@ function syncCells(next, animate) {
   }
 
   ensureAssignments(count);
+  beginClockBatch();
 
   for (let i = 0; i < count; i++) {
     let cell = cells[i];
@@ -415,7 +430,13 @@ function renderColors() {
   });
 }
 
+function renderClock() {
+  clockDuration.value = String(state.duration);
+  clockDurationValue.textContent = `${state.duration}s`;
+}
+
 function renderPanel() {
+  renderClock();
   renderFamilyFilters();
   renderFamilyEditor();
   renderColors();
@@ -424,6 +445,12 @@ function renderPanel() {
 function bindPanel() {
   debugToggle.addEventListener("click", () => setPanelOpen(true));
   debugClose.addEventListener("click", () => setPanelOpen(false));
+  clockDuration.addEventListener("input", () => {
+    state.duration = Number(clockDuration.value);
+    clockDurationValue.textContent = `${state.duration}s`;
+    saveState();
+    refreshCells();
+  });
   editFamily.addEventListener("change", () => {
     state.editFamily = editFamily.value;
     saveState();

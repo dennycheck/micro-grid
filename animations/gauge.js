@@ -59,12 +59,10 @@ export default {
   id: "gauge",
   name: "Gauge",
   defaults: {
-    duration: 2.8,
     stroke: 3.2,
     sweep: 0.8,
   },
   controls: [
-    { key: "duration", label: "Duration", min: 0.8, max: 8, step: 0.1, unit: "s" },
     { key: "stroke", label: "Stroke", min: 1.5, max: 7, step: 0.1 },
     { key: "sweep", label: "Arc", min: 0.5, max: 0.95, step: 0.01 },
   ],

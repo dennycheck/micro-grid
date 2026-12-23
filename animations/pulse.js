@@ -26,12 +26,10 @@ export default {
   id: "pulse",
   name: "Pulse",
   defaults: {
-    duration: 2.8,
     min: 0.35,
     max: 1,
   },
   controls: [
-    { key: "duration", label: "Duration", min: 0.8, max: 8, step: 0.1, unit: "s" },
     { key: "min", label: "Min size", min: 0.1, max: 0.8, step: 0.01 },
     { key: "max", label: "Max size", min: 0.5, max: 1.2, step: 0.01 },
   ],
