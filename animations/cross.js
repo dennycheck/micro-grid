@@ -2,8 +2,8 @@ const STYLE_ID = "family-cross";
 
 const CSS = `
 .cell[data-family="cross"] .cross {
-  transform-box: view-box;
-  transform-origin: 32px 32px;
+  transform-box: fill-box;
+  transform-origin: center;
   animation: cross-swing var(--duration, 2.8s) var(--delay, 0s) ease-in-out infinite;
 }
 
@@ -14,9 +14,11 @@ const CSS = `
 }
 
 @keyframes cross-swing {
-  0%, 12% { transform: rotate(calc(var(--swing, 40deg) * -1)); }
-  48%, 62% { transform: rotate(var(--swing, 40deg)); }
-  88%, 100% { transform: rotate(calc(var(--swing, 40deg) * -1)); }
+  0%, 10%, 100% { transform: rotate(0deg); }
+  28% { transform: rotate(var(--swing, 40deg)); }
+  46%, 54% { transform: rotate(0deg); }
+  72% { transform: rotate(calc(var(--swing, 40deg) * -1)); }
+  90% { transform: rotate(0deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

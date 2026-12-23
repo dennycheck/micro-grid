@@ -29,6 +29,7 @@ const colorList = document.getElementById("color-list");
 const addColor = document.getElementById("add-color");
 
 const cells = [];
+const assignments = [];
 let layout = { cols: 0, rows: 0, size: 0, gap: 0 };
 let resizeTimer = 0;
 let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -74,7 +75,58 @@ function permutations() {
   return list.length ? list : [{ family: FAMILIES[0], color: state.colors[0] }];
 }
 
+function shuffle(list) {
+  const next = list.slice();
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next;
+}
+
+function resolveAssignment(entry) {
+  const family = FAMILIES.find((item) => item.id === entry.familyId);
+  const color = state.colors.find((item) => item.id === entry.colorId);
+  if (!family || !color) return null;
+  if (state.filter !== "all" && family.id !== state.filter) return null;
+  return { family, color };
+}
+
+function rebuildAssignments(count) {
+  const list = permutations().map(({ family, color }) => ({
+    familyId: family.id,
+    colorId: color.id,
+  }));
+  assignments.length = 0;
+  while (assignments.length < count) {
+    assignments.push(...shuffle(list));
+  }
+  assignments.length = count;
+}
+
+function ensureAssignments(count) {
+  const valid = assignments.every((entry) => resolveAssignment(entry));
+  if (!valid || assignments.length === 0) {
+    rebuildAssignments(count);
+    return;
+  }
+  if (assignments.length > count) {
+    assignments.length = count;
+    return;
+  }
+  const list = permutations().map(({ family, color }) => ({
+    familyId: family.id,
+    colorId: color.id,
+  }));
+  while (assignments.length < count) {
+    assignments.push(...shuffle(list));
+  }
+  assignments.length = count;
+}
+
 function comboFor(index) {
+  const resolved = resolveAssignment(assignments[index] || {});
+  if (resolved) return resolved;
   const list = permutations();
   return list[index % list.length];
 }
@@ -105,7 +157,9 @@ function makeCell(index) {
   return cell;
 }
 
-function refreshCells() {
+function refreshCells(reshuffle = false) {
+  if (reshuffle) rebuildAssignments(cells.length);
+  else ensureAssignments(cells.length);
   cells.forEach((cell, index) => applyCell(cell, index));
 }
 
@@ -195,6 +249,8 @@ function syncCells(next, animate) {
     }
   }
 
+  ensureAssignments(count);
+
   for (let i = 0; i < count; i++) {
     let cell = cells[i];
     if (!cell) {
@@ -202,8 +258,6 @@ function syncCells(next, animate) {
       if (animate && !reduceMotion) cell.classList.add("is-entering");
       grid.appendChild(cell);
       cells.push(cell);
-    } else {
-      applyCell(cell, i);
     }
   }
 
@@ -282,7 +336,7 @@ function renderFamilyFilters() {
       if (option.id !== "all") state.editFamily = option.id;
       saveState();
       renderPanel();
-      refreshCells();
+      refreshCells(true);
     });
     familyFilters.appendChild(button);
   }
@@ -348,7 +402,7 @@ function renderColors() {
       state.colors.splice(index, 1);
       saveState();
       renderColors();
-      refreshCells();
+      refreshCells(true);
     });
     colorList.appendChild(row);
   });
@@ -377,7 +431,7 @@ function bindPanel() {
     });
     saveState();
     renderColors();
-    refreshCells();
+    refreshCells(true);
   });
   window.addEventListener("keydown", (event) => {
     if (event.key === "d" || event.key === "D") {
