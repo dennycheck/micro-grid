@@ -1,20 +1,27 @@
 # Micro Grid
 
-A looping field of microinteractions. Each square cell plays a tiny UI animation. The grid reflows and scales to the window.
+A looping field of microinteractions. Each square cell plays a tiny SVG animation. The grid reflows and scales to the window.
 
 Static HTML, CSS, and JavaScript. No build step. No dependencies.
 
 ## Live
 
-GitHub Pages: `https://dennycheck.github.io/micro-grid/`
+[https://dennycheck.github.io/micro-grid/](https://dennycheck.github.io/micro-grid/)
+
+## Animation families
+
+Each family lives in its own file so it can be edited independently:
+
+- `animations/gauge.js`
+- `animations/pulse.js`
+- `animations/cross.js`
+
+Register new families in `animations/registry.js`.
+
+## Debug panel
+
+Press `D` or use the Debug button. The panel can isolate a family, edit that family's parameters, and add, remove, or change colors.
 
 ## Tweak
 
-Edit the tokens at the top of `styles.css` for color, gap, and motion.
-
-Edit `CONFIG` in `grid.js` for target cell size and density limits.
-
-URL overrides:
-
-- `?cell=72` target cell size in pixels
-- `?gap=1` gap between cells
+Grid density lives in `CONFIG` in `grid.js`. Color, type, and panel chrome live in `styles.css`.

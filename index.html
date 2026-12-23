@@ -15,6 +15,38 @@
     <main id="stage" aria-label="Microinteraction grid">
       <div id="grid" role="presentation"></div>
     </main>
-    <script src="grid.js"></script>
+
+    <button id="debug-toggle" type="button" aria-controls="debug-panel" aria-expanded="true">
+      Debug
+    </button>
+
+    <aside id="debug-panel" aria-label="Debug controls">
+      <header class="debug-head">
+        <strong>Debug</strong>
+        <button id="debug-close" type="button" aria-label="Hide debug panel">Hide</button>
+      </header>
+
+      <section>
+        <h2>Family</h2>
+        <div id="family-filters" class="chip-row"></div>
+      </section>
+
+      <section>
+        <h2>Edit family</h2>
+        <label class="field">
+          <span>Family</span>
+          <select id="edit-family"></select>
+        </label>
+        <div id="family-controls"></div>
+      </section>
+
+      <section>
+        <h2>Colors</h2>
+        <div id="color-list"></div>
+        <button id="add-color" type="button">Add color</button>
+      </section>
+    </aside>
+
+    <script type="module" src="grid.js"></script>
   </body>
 </html>
