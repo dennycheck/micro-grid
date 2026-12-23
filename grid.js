@@ -132,6 +132,13 @@ function resolveAssignment(entry) {
   return { family, color, speed };
 }
 
+function cloneCombo(entry) {
+  return {
+    familyId: entry.familyId,
+    colorId: entry.colorId,
+  };
+}
+
 function rebuildAssignments(count) {
   const list = permutations().map(({ family, color }) => ({
     familyId: family.id,
@@ -140,7 +147,7 @@ function rebuildAssignments(count) {
   const speeds = shuffledSpeeds(count);
   assignments.length = 0;
   while (assignments.length < count) {
-    assignments.push(...shuffle(list));
+    assignments.push(...shuffle(list).map(cloneCombo));
   }
   assignments.length = count;
   assignments.forEach((entry, index) => {
@@ -168,7 +175,7 @@ function ensureAssignments(count) {
     const batch = shuffle(list);
     for (const entry of batch) {
       if (assignments.length >= count) break;
-      assignments.push({ ...entry, speedId: speeds[speedIndex++] });
+      assignments.push({ ...cloneCombo(entry), speedId: speeds[speedIndex++] });
     }
   }
 }
